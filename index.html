@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>個人記帳本 — 支出總覽</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="ui.js" defer></script>
+  <!-- 暫時性 UI 預覽資料層：後續負責資料管理的 Agent 可直接替換此腳本 -->
+  <script src="mock-adapter.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部導覽列 -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+            <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="app-title">個人記帳本</h1>
+          <p class="app-subtitle">輕鬆掌握每日花費與消費結構</p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <div class="month-badge" id="current-month-badge" aria-label="目前統計月份">
+          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="4" rx="2" />
+            <line x1="16" x2="16" y1="2" y2="6" />
+            <line x1="8" x2="8" y1="2" y2="6" />
+            <line x1="3" x2="21" y1="10" y2="10" />
+          </svg>
+          <span id="current-month-label">2026 年 12 月</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 儀表板主要內容區 -->
+    <main class="dashboard">
+      <!-- 左欄：本月總支出摘要 + 新增支出表單 -->
+      <div class="dashboard-sidebar">
+        <!-- Card 1: 本月總支出摘要 -->
+        <section class="card summary-card" id="summary-card" aria-labelledby="summary-heading">
+          <div class="summary-top">
+            <div>
+              <h2 class="summary-label" id="summary-heading">本月總支出</h2>
+              <p class="summary-amount" id="monthly-total" aria-live="polite">NT$ 0</p>
+            </div>
+            <div class="summary-badge-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="summary-metrics">
+            <div class="metric-item">
+              <span class="metric-label">本月筆數</span>
+              <strong class="metric-value" id="monthly-count">0 筆</strong>
+            </div>
+            <div class="metric-divider" aria-hidden="true"></div>
+            <div class="metric-item">
+              <span class="metric-label">最高支出類別</span>
+              <strong class="metric-value" id="top-category">尚無資料</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 2: 新增支出表單 -->
+        <section class="card form-card" id="expense-form-card" aria-labelledby="form-heading">
+          <div class="card-header form-card-header">
+            <div>
+              <h2 class="card-title" id="form-heading">新增支出紀錄</h2>
+              <span class="card-hint">手動填寫或用語音快速記帳</span>
+            </div>
+            <button
+              type="button"
+              class="btn-voice"
+              id="voice-input-btn"
+              aria-pressed="false"
+              aria-controls="voice-panel"
+              title="點擊開始語音記帳（支援中文金額、類別、日期辨識）"
+            >
+              <span class="voice-btn-icon" aria-hidden="true">
+                <svg class="icon-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                  <line x1="12" x2="12" y1="19" y2="22" />
+                </svg>
+                <svg class="icon-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="6" y="6" width="12" height="12" rx="2.5" />
+                </svg>
+              </span>
+              <span class="voice-btn-label" id="voice-btn-label">語音記帳</span>
+            </button>
+          </div>
+
+          <!-- 語音輸入即時狀態與解析面板 -->
+          <div class="voice-panel" id="voice-panel" hidden aria-live="polite">
+            <div class="voice-panel-top">
+              <div class="voice-status-row">
+                <span class="voice-waves" id="voice-waves" aria-hidden="true">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </span>
+                <span class="voice-status-text" id="voice-status-text">準備聆聽…</span>
+              </div>
+              <button type="button" class="voice-dismiss-btn" id="voice-dismiss-btn" aria-label="關閉語音提示">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" x2="6" y1="6" y2="18" />
+                  <line x1="6" x2="18" y1="6" y2="18" />
+                </svg>
+              </button>
+            </div>
+            <p class="voice-transcript" id="voice-transcript"></p>
+            <div class="voice-parsed-chips" id="voice-parsed-chips" hidden></div>
+            <p class="voice-tip" id="voice-tip">試試說：「午餐便當 120 元」或「昨天搭捷運花了 45 塊」</p>
+
+            <!-- 瀏覽器雲端語音受限時的即時備援：系統聽寫 / 自然語句解析 -->
+            <div class="voice-fallback" id="voice-fallback" hidden>
+              <div class="voice-fallback-row">
+                <input
+                  type="text"
+                  id="voice-fallback-input"
+                  class="text-input voice-fallback-input"
+                  placeholder="按系統聽寫鍵說話，或輸入「午餐便當 120 元」"
+                  autocomplete="off"
+                />
+                <button type="button" class="btn btn-primary voice-parse-btn" id="voice-parse-btn">
+                  解析填入
+                </button>
+              </div>
+              <div class="voice-fallback-footer">
+                <div class="voice-sample-list" id="voice-sample-list" aria-label="範例語句快速測試">
+                  <span class="voice-sample-label">範例：</span>
+                  <button type="button" class="voice-sample-btn" data-sample="午餐便當 120 元">午餐便當 120 元</button>
+                  <button type="button" class="voice-sample-btn" data-sample="昨天坐捷運花了 45 塊">昨天坐捷運 45 塊</button>
+                  <button type="button" class="voice-sample-btn" data-sample="前天看電影花了兩百五">看電影兩百五</button>
+                </div>
+                <button type="button" class="voice-retry-link" id="voice-retry-btn">重試麥克風</button>
+              </div>
+            </div>
+          </div>
+
+          <form id="expense-form" class="expense-form" novalidate>
+            <!-- 金額 -->
+            <div class="form-group">
+              <label class="field-label" for="expense-amount">
+                金額 <span class="required-mark" aria-hidden="true">*</span>
+              </label>
+              <div class="input-with-prefix" id="amount-input-wrapper">
+                <span class="input-prefix" aria-hidden="true">NT$</span>
+                <input
+                  type="number"
+                  id="expense-amount"
+                  name="amount"
+                  class="text-input amount-input"
+                  inputmode="decimal"
+                  min="1"
+                  step="any"
+                  placeholder="0"
+                  autocomplete="off"
+                  required
+                  aria-describedby="amount-error"
+                />
+              </div>
+              <p class="field-error" id="amount-error" role="alert"></p>
+            </div>
+
+            <!-- 類別 -->
+            <fieldset class="form-group category-fieldset">
+              <legend class="field-label">
+                類別 <span class="required-mark" aria-hidden="true">*</span>
+              </legend>
+              <div class="category-grid" role="radiogroup" aria-label="支出類別">
+                <label class="category-option" style="--cat-color: var(--cat-food); --cat-bg: var(--cat-food-bg);">
+                  <input type="radio" name="category" value="飲食" checked />
+                  <span class="category-chip">
+                    <span class="category-chip-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+                        <path d="M7 2v20" />
+                        <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+                      </svg>
+                    </span>
+                    <span class="category-chip-name">飲食</span>
+                  </span>
+                </label>
+
+                <label class="category-option" style="--cat-color: var(--cat-transport); --cat-bg: var(--cat-transport-bg);">
+                  <input type="radio" name="category" value="交通" />
+                  <span class="category-chip">
+                    <span class="category-chip-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+                        <circle cx="7" cy="17" r="2" />
+                        <path d="M9 17h6" />
+                        <circle cx="17" cy="17" r="2" />
+                      </svg>
+                    </span>
+                    <span class="category-chip-name">交通</span>
+                  </span>
+                </label>
+
+                <label class="category-option" style="--cat-color: var(--cat-entertainment); --cat-bg: var(--cat-entertainment-bg);">
+                  <input type="radio" name="category" value="娛樂" />
+                  <span class="category-chip">
+                    <span class="category-chip-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                        <path d="M13 5v2" />
+                        <path d="M13 17v2" />
+                        <path d="M13 11v2" />
+                      </svg>
+                    </span>
+                    <span class="category-chip-name">娛樂</span>
+                  </span>
+                </label>
+
+                <label class="category-option" style="--cat-color: var(--cat-shopping); --cat-bg: var(--cat-shopping-bg);">
+                  <input type="radio" name="category" value="購物" />
+                  <span class="category-chip">
+                    <span class="category-chip-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                        <path d="M3 6h18" />
+                        <path d="M16 10a4 4 0 0 1-8 0" />
+                      </svg>
+                    </span>
+                    <span class="category-chip-name">購物</span>
+                  </span>
+                </label>
+
+                <label class="category-option" style="--cat-color: var(--cat-other); --cat-bg: var(--cat-other-bg);">
+                  <input type="radio" name="category" value="其他" />
+                  <span class="category-chip">
+                    <span class="category-chip-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z" />
+                        <circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+                      </svg>
+                    </span>
+                    <span class="category-chip-name">其他</span>
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <!-- 日期與備註 -->
+            <div class="form-row">
+              <div class="form-group">
+                <label class="field-label" for="expense-date">
+                  日期 <span class="required-mark" aria-hidden="true">*</span>
+                </label>
+                <input
+                  type="date"
+                  id="expense-date"
+                  name="date"
+                  class="text-input date-input"
+                  required
+                  aria-describedby="date-error"
+                />
+                <p class="field-error" id="date-error" role="alert"></p>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="label-row">
+                <label class="field-label" for="expense-note">
+                  備註 <span class="optional-tag">選填</span>
+                </label>
+                <span class="char-count" id="note-char-count">0/60</span>
+              </div>
+              <input
+                type="text"
+                id="expense-note"
+                name="note"
+                class="text-input"
+                maxlength="60"
+                placeholder="例如：午餐便當、捷運加值、日用品..."
+                autocomplete="off"
+              />
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" id="submit-btn">
+              <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" x2="12" y1="5" y2="19" />
+                <line x1="5" x2="19" y1="12" y2="12" />
+              </svg>
+              <span>新增支出</span>
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <!-- 右欄：支出比例表 + 支出紀錄清單 -->
+      <div class="dashboard-main">
+        <!-- Card 3: 支出比例表 -->
+        <section class="card breakdown-card" id="breakdown-card" aria-labelledby="breakdown-heading">
+          <div class="card-header">
+            <h2 class="card-title" id="breakdown-heading">支出比例表</h2>
+            <span class="card-hint" id="breakdown-subtitle">依本月各類別統計</span>
+          </div>
+
+          <div class="breakdown-body">
+            <!-- SVG 甜甜圈圖 -->
+            <div class="donut-container">
+              <svg
+                class="donut-chart"
+                viewBox="0 0 180 180"
+                role="img"
+                aria-labelledby="donut-chart-title donut-chart-desc"
+              >
+                <title id="donut-chart-title">本月各類別支出比例圓餅圖</title>
+                <desc id="donut-chart-desc">顯示飲食、交通、娛樂、購物、其他五大類別佔本月總支出的百分比。</desc>
+                <circle
+                  class="donut-track"
+                  cx="90"
+                  cy="90"
+                  r="66"
+                  fill="none"
+                  stroke-width="20"
+                />
+                <g id="donut-segments"></g>
+              </svg>
+              <div class="donut-center">
+                <span class="donut-center-label">本月合計</span>
+                <strong class="donut-center-value" id="donut-total">NT$ 0</strong>
+              </div>
+            </div>
+
+            <!-- 比例明細清單 -->
+            <ul class="breakdown-list" id="breakdown-list" aria-label="各類別支出比例明細"></ul>
+          </div>
+        </section>
+
+        <!-- Card 4: 支出紀錄清單 -->
+        <section class="card records-card" id="records-card" aria-labelledby="records-heading">
+          <div class="records-header">
+            <div class="records-title-group">
+              <h2 class="card-title" id="records-heading">支出紀錄</h2>
+              <span class="count-pill" id="records-count-pill">0 筆</span>
+            </div>
+
+            <!-- 類別篩選標籤 -->
+            <div class="filter-bar" id="category-filter-bar" role="group" aria-label="依類別篩選支出紀錄">
+              <button type="button" class="filter-pill is-active" data-category="全部" aria-pressed="true">全部</button>
+              <button type="button" class="filter-pill" data-category="飲食" aria-pressed="false">飲食</button>
+              <button type="button" class="filter-pill" data-category="交通" aria-pressed="false">交通</button>
+              <button type="button" class="filter-pill" data-category="娛樂" aria-pressed="false">娛樂</button>
+              <button type="button" class="filter-pill" data-category="購物" aria-pressed="false">購物</button>
+              <button type="button" class="filter-pill" data-category="其他" aria-pressed="false">其他</button>
+            </div>
+          </div>
+
+          <ul class="expense-list" id="expense-list" aria-live="polite"></ul>
+
+          <!-- 空狀態 -->
+          <div class="empty-state" id="empty-state" hidden>
+            <div class="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+                <path d="M8 7h8" />
+                <path d="M8 11h8" />
+                <path d="M8 15h5" />
+              </svg>
+            </div>
+            <p class="empty-title" id="empty-title">目前還沒有支出紀錄</p>
+            <p class="empty-desc" id="empty-desc">從左側表單新增第一筆消費，立即開始追蹤你的支出比例。</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- 刪除確認原生對話框 -->
+  <dialog class="confirm-dialog" id="delete-dialog" aria-labelledby="delete-dialog-title" aria-describedby="delete-dialog-desc">
+    <div class="dialog-content">
+      <div class="dialog-icon-wrap" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18" />
+          <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+          <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+          <line x1="10" x2="10" y1="11" y2="17" />
+          <line x1="14" x2="14" y1="11" y2="17" />
+        </svg>
+      </div>
+      <h3 class="dialog-title" id="delete-dialog-title">確認刪除此筆支出？</h3>
+      <p class="dialog-desc" id="delete-dialog-desc">刪除後將會從列表中移除並更新支出統計。</p>
+      <div class="dialog-preview" id="delete-dialog-preview"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" id="dialog-cancel-btn">取消</button>
+        <button type="button" class="btn btn-danger" id="dialog-confirm-btn">確認刪除</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast 通知區 -->
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- 支出比例列範本 -->
+  <template id="breakdown-item-template">
+    <li class="breakdown-item">
+      <div class="breakdown-row-top">
+        <div class="breakdown-cat">
+          <span class="breakdown-dot" aria-hidden="true"></span>
+          <span class="breakdown-name"></span>
+          <span class="breakdown-count"></span>
+        </div>
+        <div class="breakdown-values">
+          <span class="breakdown-amount"></span>
+          <span class="breakdown-percent"></span>
+        </div>
+      </div>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill"></div>
+      </div>
+    </li>
+  </template>
+
+  <!-- 單筆支出列範本 -->
+  <template id="expense-item-template">
+    <li class="expense-item">
+      <div class="expense-icon" aria-hidden="true"></div>
+      <div class="expense-info">
+        <div class="expense-title-row">
+          <span class="expense-note"></span>
+          <span class="expense-month-tag" hidden>非本月</span>
+        </div>
+        <div class="expense-meta">
+          <span class="expense-category-tag"></span>
+          <span class="meta-dot" aria-hidden="true">•</span>
+          <time class="expense-date"></time>
+        </div>
+      </div>
+      <div class="expense-right">
+        <span class="expense-amount"></span>
+        <button type="button" class="btn-icon-delete" title="刪除此筆紀錄">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18" />
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+          </svg>
+        </button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>
